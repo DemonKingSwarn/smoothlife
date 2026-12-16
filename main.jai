@@ -1,14 +1,15 @@
 
-WIDTH :: 100;
-HEIGHT :: 100;
+WIDTH :: 144;
+HEIGHT :: 40;
 
 grid : [WIDTH][HEIGHT] float;
 grid_diff : [WIDTH][HEIGHT] float;
 
 level : string = " .-=coaA@#";
 
-ra := 21;
-alpha := 0.028;
+ra := 6;
+alpha_n := 0.028;
+alpha_m := 0.147;
 b1 := 0.278;
 b2 := 0.365;
 d1 := 0.267;
@@ -16,13 +17,14 @@ d2 := 0.445;
 dt := 0.01;
 
 main :: () {
+	print("\x1b[2J\x1b[H\x1b[?25l");
+	defer print("\x1b[?25h");
 	init();
 
 	render(grid);
 
 	while true {
 		compute_grid_diff();
-		print("\n");
 		for y: 0..HEIGHT-1 {
 			for x: 0..WIDTH-1 {
 				grid[x][y] += dt * grid_diff[x][y];
@@ -30,28 +32,38 @@ main :: () {
 			}
 		}
 		render(grid);
+		sleep_milliseconds(16);
 	}
 }
 
 init :: () {
 	random_seed(current_time_consensus().low);
 
-	for y: 0..HEIGHT-1 {
-		for x: 0..WIDTH-1 {
+	for y: 0..HEIGHT/2-1 {
+		for x: 0..WIDTH/2-1 {
 			grid[x][y] = random_float();
 		}
 	}
 }
 
 render :: (grid: [WIDTH][HEIGHT]float) {
-	for y: 0..HEIGHT-1 {
-		for x: 0..WIDTH-1 {
-			v := (grid[x][y] + 1.0) / 2.0;
-			c := level[cast(int)(v * (level.count - 1))];
-			print("%", to_string(*c, 1));
-		}
-		print("\n");
-	}
+    buffer: [HEIGHT * (WIDTH + 1)] u8;
+    i := 0;
+
+    for y: 0..HEIGHT-1 {
+        for x: 0..WIDTH-1 {
+            v := grid[x][y];
+            buffer[i] = level[cast(int)(v * (level.count - 1))];
+            i += 1;
+        }
+        if y < HEIGHT-1 {
+            buffer[i] = #char "\n";
+            i += 1;
+        }
+    }
+
+    print("\x1b[H%", to_string(buffer.data, i));
+
 }
 
 compute_grid_diff :: () {
@@ -95,17 +107,20 @@ clamp_man :: (x: *float, l: float, h: float) {
 	if x.* > h then x.* = h; 
 }
 
-sigma1 :: (x: float, a: float) -> float {
-	return 1.0 / (1.0 + exp(-(x - a)*4/alpha));
+sigma1 :: (x: float, a: float, alpha: float) -> float {
+    return 1.0 / (1.0 + exp(-(x - a)*4/alpha));
 }
 
 sigma2 :: (x: float, a: float, b: float) -> float {
-	return sigma1(x, a) * (1 - sigma1(x, b));
+    return sigma1(x, a, alpha_n) *
+           (1 - sigma1(x, b, alpha_n));
 }
 
 sigma_m :: (x: float, y: float, m: float) -> float {
-	return x * (1 - sigma1(m, 0.5)) + y * sigma1(m, 0.5);
+    t := sigma1(m, 0.5, alpha_m);
+    return x * (1 - t) + y * t;
 }
+
 
 s :: (n: float,  m: float) -> float {
 	return sigma2(n, sigma_m(b1, d1, m), sigma_m(b2, d2, m));
