@@ -5,7 +5,8 @@ HEIGHT :: 40;
 grid : [WIDTH][HEIGHT] float;
 grid_diff : [WIDTH][HEIGHT] float;
 
-level : string = " .-=coaA@#";
+//level : string = " .-=coaA@#";
+level := string.[" ", "░", "▒", "▓", "█"];
 
 ra := 6;
 alpha_n := 0.028;
@@ -47,14 +48,18 @@ init :: () {
 }
 
 render :: (grid: [WIDTH][HEIGHT]float) {
-    buffer: [HEIGHT * (WIDTH + 1)] u8;
+    buffer: [HEIGHT * (WIDTH * 3 + 1)] u8;
     i := 0;
 
     for y: 0..HEIGHT-1 {
         for x: 0..WIDTH-1 {
             v := grid[x][y];
-            buffer[i] = level[cast(int)(v * (level.count - 1))];
-            i += 1;
+            glyph := level[cast(int)(v * (level.count - 1))];
+
+			for byte: glyph {
+				buffer[i] = byte;
+				i += 1;
+			}
         }
         if y < HEIGHT-1 {
             buffer[i] = #char "\n";
