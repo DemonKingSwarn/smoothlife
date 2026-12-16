@@ -1,0 +1,3 @@
+# SmoothLife
+
+![](./.assets/smoothlife.gif)
